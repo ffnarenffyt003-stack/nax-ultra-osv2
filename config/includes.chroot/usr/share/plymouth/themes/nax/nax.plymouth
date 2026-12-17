@@ -1,0 +1,7 @@
+[Plymouth Theme]
+Name=NAX Ultron
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/nax
+ScriptFile=/usr/share/plymouth/themes/nax/nax.script

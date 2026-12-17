@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NAX Store
+Exec=nax store
+Icon=nax-store
+Categories=System;

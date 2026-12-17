@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+import gi, sys, os, re, math, time, random, shutil, subprocess
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, Gio, GLib
+try: pref = open(os.path.expanduser('~/.config/nax/theme')).read().split()
+except OSError: pref = ['jarvis', 'balanced']
+ACC = (1, .19, .31) if pref[0] == 'ultron' else (0, .85, 1)
+app = sys.argv[1] if len(sys.argv) > 1 else 'launcher'
+if '--once' in sys.argv:
+    flag = os.path.expanduser('~/.config/nax-welcomed')
+    if os.path.exists(flag): sys.exit()
+    os.makedirs(os.path.dirname(flag), exist_ok=True); open(flag, 'w').close()
+
+def run(*c): subprocess.Popen(c)
+def term(cmd): run('xfce4-terminal', '-x', 'sh', '-c', cmd + '; echo; echo Press Enter; read x')
+def out(*c):
+    try: r = subprocess.run(c, capture_output=True, text=True, timeout=20); return r.stdout + r.stderr
+    except Exception as e: return str(e)
+def label(text):
+    l = Gtk.Label(label=text, xalign=0); l.set_line_wrap(True); return l
+def button(text, fn):
+    b = Gtk.Button(label=text); b.connect('clicked', lambda *_: fn()); box.pack_start(b, False, False, 0); return b
+
+css = Gtk.CssProvider()
+css.load_from_data(('window,list{background:#0A0508;color:#EAF4FF} button,entry{background:#1a0b12;color:#EAF4FF;border:1px solid rgb(%d,%d,%d);text-shadow:none;transition:200ms} button:hover{background:#5a1422} textview text{background:#000;color:#EAF4FF}' % tuple(int(v*255) for v in ACC)).encode())
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, 600)
+win = Gtk.Window(title='NAX ' + app.title()); win.set_default_size(560, 600); win.connect('destroy', Gtk.main_quit)
+root = Gtk.Box(orientation=1, spacing=8); win.add(root)
+
+random.seed(7); NODES = [(random.random(), random.random()) for _ in range(30)]
+def core(w, c):
+    W, H = w.get_allocated_width(), w.get_allocated_height(); t = time.monotonic()
+    c.set_line_width(1)
+    p = [(x*W + 5*math.sin(t+i), y*H + 5*math.cos(t+i)) for i, (x, y) in enumerate(NODES)]
+    for i, a in enumerate(p):
+        for b in p[i+1:]:
+            if math.dist(a, b) < 100:
+                c.set_source_rgba(*ACC, .3); c.move_to(*a); c.line_to(*b); c.stroke()
+        c.set_source_rgba(*ACC, .8); c.arc(*a, 2, 0, 7); c.fill()
+    c.set_line_width(4)
+    for i, r in enumerate((18, 28, 38)):
+        s = t*(1.6 - i*.8); c.set_source_rgba(*ACC, 1-i*.25); c.arc(W/2, H/2, r, s, s+4.2); c.stroke()
+head = Gtk.DrawingArea(); head.set_size_request(-1, 100); head.connect('draw', core); root.pack_start(head, False, False, 0)
+if pref[-1] != 'performance': GLib.timeout_add(66, lambda: head.queue_draw() or True)
+sc = Gtk.ScrolledWindow(); root.pack_start(sc, True, True, 0)
+box = Gtk.Box(orientation=1, spacing=6, margin=12); sc.add(box)
+
+if app == 'launcher':
+    q = Gtk.SearchEntry(); box.add(q); items = []
+    for a in sorted(Gio.AppInfo.get_all(), key=lambda a: a.get_name().lower()):
+        if a.should_show(): items.append((a.get_name().lower(), button(a.get_name(), lambda a=a: a.launch([], None))))
+    q.connect('search-changed', lambda e: [b.set_visible(e.get_text().lower() in n) for n, b in items])
+elif app == 'control':
+    for n, c in [('Display', 'xfce4-display-settings'), ('Appearance', 'xfce4-appearance-settings'), ('Network and Wi-Fi', 'nm-connection-editor'), ('Bluetooth', 'blueman-manager'), ('Sound', 'pavucontrol'), ('Keyboard', 'xfce4-keyboard-settings'), ('Mouse', 'xfce4-mouse-settings'), ('Power', 'xfce4-power-manager-settings'), ('Startup apps', 'xfce4-session-settings'), ('Theme and performance', 'nax-theme')]:
+        button(n, lambda c=c: run(c))
+elif app == 'welcome':
+    box.add(label('Welcome to NAX ULTRA OS. Choose a look; reopen NAX apps to see the new accent.'))
+    for m in ('jarvis', 'ultron'):
+        for p in ('performance', 'balanced', 'cinematic'):
+            button(m.upper() + ', ' + p, lambda m=m, p=p: run('nax-theme', m, p))
+elif app == 'monitor':
+    def cpu():
+        v = list(map(int, open('/proc/stat').readline().split()[1:9])); return sum(v), v[3]+v[4]
+    vals = [0, 0, 0]; last = [cpu()]
+    def gauges(w, c):
+        step = w.get_allocated_width()/3
+        for i, (n, v) in enumerate(zip(('CPU', 'RAM', 'Disk'), vals)):
+            x = step*(i+.5); c.set_line_width(9)
+            c.set_source_rgba(*ACC, .2); c.arc(x, 65, 48, 0, 7); c.stroke()
+            c.set_source_rgb(*ACC); c.arc(x, 65, 48, -1.57, -1.57 + 6.283*v/100); c.stroke()
+            c.set_source_rgb(.92, .96, 1); c.set_font_size(15); c.move_to(x-32, 70); c.show_text('%s %d%%' % (n, v))
+    g = Gtk.DrawingArea(); g.set_size_request(-1, 130); g.connect('draw', gauges); box.add(g); info = label(''); box.add(info)
+    def tick():
+        t, i = cpu(); dt = t - last[0][0]; vals[0] = 100*(1-(i-last[0][1])/dt) if dt else 0; last[0] = (t, i)
+        m = {l.split(':')[0]: int(l.split()[1]) for l in open('/proc/meminfo')}
+        d = shutil.disk_usage('/'); vals[1] = 100*(1-m['MemAvailable']/m['MemTotal']); vals[2] = 100*d.used/d.total
+        net = [l.split(':')[1].split() for l in open('/proc/net/dev').readlines()[2:] if not l.strip().startswith('lo:')]
+        try: temp = '%d °C' % (int(open('/sys/class/thermal/thermal_zone0/temp').read())/1000)
+        except OSError: temp = 'not available'
+        info.set_text('Uptime: %d min\nReceived %d MB, sent %d MB\nTemperature: %s\n\n%s' % (float(open('/proc/uptime').read().split()[0])/60, sum(int(n[0]) for n in net)/1e6, sum(int(n[8]) for n in net)/1e6, temp, '\n'.join(out('ps', '-eo', 'pcpu,pmem,comm', '--sort=-pcpu').splitlines()[:8])))
+        g.queue_draw(); return True
+    tick(); GLib.timeout_add_seconds(2, tick)
+elif app == 'ece':
+    for title, cmd, pkg in [('PCB design: KiCad', 'kicad', 'kicad'), ('Math and signals: Octave', 'octave', 'octave'), ('Communications: GNU Radio', 'gnuradio-companion', 'gnuradio'), ('Circuit simulation: ngspice', 'ngspice', 'ngspice'), ('Digital: Icarus Verilog and GTKWave', 'gtkwave', 'iverilog gtkwave'), ('AVR microcontrollers', 'avr-gcc', 'gcc-avr avr-libc avrdude'), ('8051 microcontrollers: SDCC', 'sdcc', 'sdcc')]:
+        have = shutil.which(cmd)
+        def act(cmd=cmd, pkg=pkg):
+            if not shutil.which(cmd): term('sudo apt update && sudo apt install ' + pkg)
+            elif cmd in ('ngspice', 'avr-gcc', 'sdcc'): term(cmd + ' --version')
+            else: run(cmd)
+        button(title + (' (open)' if have else ' (install)'), act)
+    box.add(label('Not bundled: Proteus, MATLAB, Multisim, Keil, LTspice, Quartus, Vivado. Get them from the vendor. Wine compatibility is untested.'))
+elif app in ('recovery', 'store'):
+    view = Gtk.TextView(editable=False, monospace=True, wrap_mode=2)
+    show = lambda s: view.get_buffer().set_text(s)
+    if app == 'recovery':
+        for n, c in [('Disks', ('lsblk', '-o', 'NAME,SIZE,FSTYPE,MOUNTPOINTS,MODEL')), ('Processor', ('lscpu',)), ('PCI hardware', ('lspci',)), ('Boot errors', ('journalctl', '-b', '-p', 'err', '-n', '100', '--no-pager'))]:
+            button(n, lambda c=c: show(out(*c)))
+        button('Boot mode', lambda: show('UEFI' if os.path.exists('/sys/firmware/efi') else 'Legacy BIOS'))
+    else:
+        q = Gtk.Entry(placeholder_text='Search Debian packages, press Enter'); box.add(q)
+        q.connect('activate', lambda e: show(out('apt-cache', 'search', '--names-only', '--', e.get_text())))
+        n = Gtk.Entry(placeholder_text='Exact package name'); box.add(n)
+        def install():
+            if re.fullmatch(r'[a-z0-9][a-z0-9+.-]+', n.get_text()): term('sudo apt install ' + n.get_text())
+        button('Install', install)
+    box.pack_start(view, True, True, 0)
+win.show_all(); Gtk.main()

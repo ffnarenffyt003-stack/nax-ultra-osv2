@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NAX Control
+Exec=nax control
+Icon=nax-control
+Categories=System;

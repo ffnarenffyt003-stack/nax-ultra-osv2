@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=NAX Welcome
+Exec=nax welcome --once

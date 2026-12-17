@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NAX Welcome
+Exec=nax welcome
+Icon=nax-welcome
+Categories=System;

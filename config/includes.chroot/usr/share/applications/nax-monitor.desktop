@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NAX Monitor
+Exec=nax monitor
+Icon=nax-monitor
+Categories=System;
