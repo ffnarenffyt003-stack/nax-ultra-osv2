@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+import os, subprocess
+R = os.environ.get('NAX_ROOT', '')
+os.environ['DEBIAN_FRONTEND'] = 'noninteractive'
+APPS = '''galculator ristretto parole xfce4-screenshooter xarchiver thunar-archive-plugin claws-mail
+libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 guvcview drawing
+gnome-disk-utility xfce4-notes-plugin qt5-gtk-platformtheme'''.split()
+for p in APPS:
+    if not R and subprocess.run(['apt-get', 'install', '-y', p]).returncode: print('NAX SKIPPED', p)
+
+def put(path, text, mode='w'):
+    os.makedirs(os.path.dirname(R + path), exist_ok=True)
+    open(R + path, mode).write(text)
+
+def xpm(path, w, h, f):
+    g = [[f(x, y) for x in range(w)] for y in range(h)]
+    cols = sorted({v for r in g for v in r}); k = dict(zip(cols, '.#+o'))
+    lines = ['%d %d %d 1' % (w, h, len(cols))] + ['%s c %s' % (k[v], v) for v in cols] + [''.join(k[v] for v in r) for r in g]
+    put(path, '/* XPM */\nstatic char *x[] = {\n%s\n};\n' % ',\n'.join('"%s"' % l for l in lines))
+
+ICONS = {
+ 'org.xfce.mousepad': 'M22 20h20v26H22zM27 28h10M27 35h10', 'org.xfce.thunar': 'M18 22h11l4 5h13v17H18z',
+ 'firefox-esr': 'M32 18a14 14 0 1 0 .1 0M18 32h28M32 18c-10 8-10 20 0 28c10-8 10-20 0-28',
+ 'org.xfce.terminal': 'M21 24l8 8-8 8M33 42h11', 'vlc': 'M26 20l18 12-18 12z', 'org.xfce.parole': 'M26 20l18 12-18 12z',
+ 'org.gnome.evince': 'M20 22h11v22H20zM33 22h11v22H33z', 'galculator': 'M22 18h20v28H22zM22 28h20M27 34h3M35 34h3M27 40h3M35 40h3',
+ 'org.xfce.ristretto': 'M19 22h26v20H19zM19 40l9-10 7 8 4-4 6 6', 'claws-mail': 'M19 23h26v18H19zM19 23l13 11 13-11',
+ 'xarchiver': 'M22 20h20v26H22zM32 20v18', 'libreoffice-writer': 'M22 20h20v26H22zM27 28h10M27 34h10M27 40h6',
+ 'libreoffice-calc': 'M20 20h24v24H20zM20 28h24M20 36h24M32 20v24', 'libreoffice-impress': 'M18 20h28v20H18zM32 40v8M26 34v-5M32 34v-9M38 34v-7',
+ 'org.xfce.screenshooter': 'M19 28v-8h8M37 20h8v8M45 36v8h-8M27 44h-8v-8', 'guvcview': 'M18 24h28v20H18zM32 28a6 6 0 1 0 .1 0',
+ 'com.github.maoschanz.drawing': 'M20 44l4-10 18-16 6 6-18 16z', 'org.gnome.DiskUtility': 'M18 28h28v14H18zM24 35h3'}
+GLYPH = {'close': lambda x, y: x == y or x + y == 9, 'hide': lambda x, y: y > 7,
+         'maximize': lambda x, y: x in (0, 9) or y in (0, 9), 'menu': lambda x, y: y in (1, 5, 9)}
+
+for name, acc, bg, panel in (('NAX-Jarvis', '#00D9FF', '#080D16', '#14243B'), ('NAX-Ultron', '#FF304F', '#0A0508', '#24090F')):
+    t = '/usr/share/themes/' + name
+    put(t + '/gtk-3.0/gtk.css', '''@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+window, dialog, .background { background-color: BG; color: #EAF4FF; }
+headerbar, menubar, toolbar { background: PANEL; border-color: ACC; }
+textview text, .view, entry { background-color: #05080D; color: #EAF4FF; }
+button { background-image: none; background-color: PANEL; border: 1px solid alpha(ACC, .5); transition: 200ms; }
+button:hover { background-color: alpha(ACC, .3); }
+entry:focus { border-color: ACC; }
+menu, popover { background-color: PANEL; border: 1px solid ACC; }
+.view:selected, row:selected, menuitem:hover, selection { background-color: ACC; color: #000; }
+check:checked, radio:checked, switch:checked, progressbar progress, scale highlight { background-image: none; background-color: ACC; }
+'''.replace('ACC', acc).replace('PANEL', panel).replace('BG', bg))
+    w = t + '/xfwm4/'
+    put(w + 'themerc', 'active_text_color=#EAF4FF\ninactive_text_color=#8A94A3\nfull_width_title=true\ntitle_alignment=center\nbutton_offset=2\n')
+    for state, line in (('active', acc), ('inactive', '#3A3F4B')):
+        top = lambda x, y: line if y < 2 else panel
+        for part in ['title-%d' % i for i in range(1, 6)] + ['top-left', 'top-right']:
+            xpm(w + part + '-' + state + '.xpm', 4, 26, top)
+        for part, a, b in (('left', 2, 4), ('right', 2, 4), ('bottom', 4, 2), ('bottom-left', 2, 2), ('bottom-right', 2, 2)):
+            xpm(w + part + '-' + state + '.xpm', a, b, lambda x, y: line)
+    for btn, on in GLYPH.items():
+        for state, fg, back in (('active', '#EAF4FF', panel), ('inactive', '#6A7280', panel), ('prelight', acc, panel), ('pressed', '#000000', acc)):
+            def px(x, y):
+                if 8 <= x < 18 and 8 <= y < 18 and on(x - 8, y - 8): return fg
+                return acc if y < 2 and state != 'inactive' else back
+            xpm(w + btn + '-' + state + '.xpm', 26, 26, px)
+    i = '/usr/share/icons/' + name
+    put(i + '/index.theme', '[Icon Theme]\nName=%s\nInherits=Adwaita,hicolor\nDirectories=scalable/apps\n\n[scalable/apps]\nSize=64\nMinSize=16\nMaxSize=512\nType=Scalable\n' % name)
+    for icon, d in ICONS.items():
+        put(i + '/scalable/apps/' + icon + '.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 3L57 17V47L32 61L7 47V17Z" fill="%s" stroke="%s" stroke-width="3"/><path d="%s" fill="none" stroke="#EAF4FF" stroke-width="3"/></svg>' % (bg, acc, d))
+
+put('/etc/environment', 'QT_QPA_PLATFORMTHEME=gtk3\n', 'a')
+put('/etc/xdg/xfce4/terminal/terminalrc', '[Configuration]\nColorBackground=#0A0508\nColorForeground=#EAF4FF\nColorCursor=#FF304F\n')
+g = R + '/etc/lightdm/lightdm-gtk-greeter.conf.d/90-nax.conf'
+if os.path.exists(g):
+    s = open(g).read().replace('Adwaita-dark', 'NAX-Ultron'); open(g, 'w').write(s)

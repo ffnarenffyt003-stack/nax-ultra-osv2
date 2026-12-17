@@ -8,7 +8,11 @@ mode=$1; perf=$2
 case $mode in jarvis) rgb="0.031 0.051 0.086";; ultron) rgb="0.10 0.02 0.04";; *) exit 1;; esac
 case $perf in performance) comp=false a=1.0;; balanced) comp=true a=0.92;; cinematic) comp=true a=0.80;; *) exit 1;; esac
 q() { xfconf-query -c "$@"; }
-q xsettings -p /Net/ThemeName -n -t string -s Adwaita-dark
+case $mode in jarvis) T=NAX-Jarvis;; *) T=NAX-Ultron;; esac
+q xsettings -p /Net/ThemeName -n -t string -s $T
+q xsettings -p /Net/IconThemeName -n -t string -s $T
+q xfwm4 -p /general/theme -n -t string -s $T
+q xfwm4 -p /general/button_layout -n -t string -s 'O|HMC'
 q xfwm4 -p /general/use_compositing -n -t bool -s $comp
 set -- $rgb
 for p in 1 2; do
