@@ -18,3 +18,15 @@ jobs:
           path: |
             *.iso
             SHA256SUMS
+      - name: Legacy BIOS boot test
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-system-x86
+          (sleep 15; echo "screendump menu.png -f png"; echo "sendkey ret"
+           sleep 240; echo "screendump desktop.png -f png"; sleep 3; echo quit) |
+            sudo qemu-system-x86_64 -accel kvm -accel tcg -m 2048 -display none -monitor stdio \
+              -drive file="$(ls *.iso)",format=raw,snapshot=on
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: boot-test
+          path: "*.png"
